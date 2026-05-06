@@ -149,8 +149,6 @@
 
 !\[Блок-схема: Baseline → MVP](diagrams/png/solution\_flow.png)
 
-> \*\*Что показано.\*\* Шесть этапов решения с явным разделением на бейзлайн (TF-IDF + LogReg) и MVP (rubert-tiny2). Бейзлайн обучается на тех же данных и оценивается на том же holdout, чтобы дать сравнительную точку отсчёта. MVP проходит дополнительные шаги: аугментация (для adversarial-устойчивости), калибровка вероятностей (нужна для обоснования порогов 0,10/0,95), подбор порогов на val. Этап 3 (интерпретация) — общий для обеих моделей. Этапы 4–5 — продуктивизация только MVP. Этап 6 — финальное сравнение метрик MVP против бейзлайна.
-
 ### 2.3. Этапы решения задачи
 
 #### Этап 1. Подготовка данных
@@ -588,16 +586,6 @@ A/B-группа формируется случайно по `hash(user\_id) mo
 |[docs/03\_architecture\_and\_uml.md](docs/03_architecture_and_uml.md)|Архитектура и UML-модели|
 |[diagrams/src/](diagrams/src/)|Исходники диаграмм (.dot, .svg)|
 |[diagrams/png/](diagrams/png/)|PNG-версии диаграмм|
-
-**Перерендеринг диаграмм:**
-
-```bash
-# Graphviz-диаграммы (.dot)
-dot -Tpng diagrams/src/architecture.dot -o diagrams/png/architecture.png
-
-# UML sequence (.svg → .png)
-cairosvg diagrams/src/uml\_sequence.svg -o diagrams/png/uml\_sequence.png
-```
 
 \---
 
