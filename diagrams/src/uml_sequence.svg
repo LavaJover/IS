@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 900" font-family="Arial, sans-serif" font-size="12">
+  <style>
+    .lifeline { stroke: #888; stroke-width: 1; stroke-dasharray: 4,4; }
+    .actor-box { fill: #FFE699; stroke: #806000; stroke-width: 1.5; }
+    .system-box { fill: #BDD7EE; stroke: #2E75B6; stroke-width: 1.5; }
+    .ml-box { fill: #A9D08E; stroke: #385723; stroke-width: 1.5; }
+    .storage-box { fill: #C6E0B4; stroke: #385723; stroke-width: 1.5; }
+    .moderator-box { fill: #F4B084; stroke: #C00000; stroke-width: 1.5; }
+    .activation { fill: #FFFFFF; stroke: #444; stroke-width: 1; }
+    .arrow { stroke: #444; stroke-width: 1.2; fill: none; }
+    .arrow-async { stroke: #444; stroke-width: 1.2; fill: none; stroke-dasharray: 5,3; }
+    .return-arrow { stroke: #888; stroke-width: 1; fill: none; stroke-dasharray: 3,2; }
+    .label { font-size: 11px; }
+    .small { font-size: 10px; fill: #555; }
+    .frame-label { font-weight: bold; font-size: 11px; }
+    .frame-rect { fill: none; stroke: #888; stroke-width: 1; stroke-dasharray: 6,3; }
+    .title { font-size: 16px; font-weight: bold; }
+    .header { font-weight: bold; }
+  </style>
+
+  <text x="750" y="25" text-anchor="middle" class="title">UML диаграмма последовательности — обработка комментария</text>
+
+  <!-- Lifeline boxes -->
+  <g>
+    <rect x="40"   y="50" width="120" height="40" rx="4" class="actor-box"/>
+    <text x="100" y="68" text-anchor="middle" class="header">Пользователь</text>
+    <text x="100" y="82" text-anchor="middle" class="small">(автор)</text>
+
+    <rect x="200"  y="50" width="120" height="40" rx="4" class="system-box"/>
+    <text x="260" y="68" text-anchor="middle" class="header">Comment API</text>
+    <text x="260" y="82" text-anchor="middle" class="small">Go-сервис</text>
+
+    <rect x="360"  y="50" width="120" height="40" rx="4" class="system-box"/>
+    <text x="420" y="68" text-anchor="middle" class="header">Kafka</text>
+    <text x="420" y="82" text-anchor="middle" class="small">шина событий</text>
+
+    <rect x="520"  y="50" width="120" height="40" rx="4" class="ml-box"/>
+    <text x="580" y="68" text-anchor="middle" class="header">Preprocess</text>
+
+    <rect x="680"  y="50" width="120" height="40" rx="4" class="ml-box"/>
+    <text x="740" y="68" text-anchor="middle" class="header">ML Inference</text>
+    <text x="740" y="82" text-anchor="middle" class="small">BERT-tiny / GPU</text>
+
+    <rect x="840"  y="50" width="120" height="40" rx="4" class="ml-box"/>
+    <text x="900" y="68" text-anchor="middle" class="header">Decision Engine</text>
+
+    <rect x="1000" y="50" width="120" height="40" rx="4" class="system-box"/>
+    <text x="1060" y="68" text-anchor="middle" class="header">Action /</text>
+    <text x="1060" y="82" text-anchor="middle" class="header">Review Service</text>
+
+    <rect x="1160" y="50" width="120" height="40" rx="4" class="storage-box"/>
+    <text x="1220" y="68" text-anchor="middle" class="header">PostgreSQL /</text>
+    <text x="1220" y="82" text-anchor="middle" class="header">ClickHouse</text>
+
+    <rect x="1320" y="50" width="120" height="40" rx="4" class="moderator-box"/>
+    <text x="1380" y="68" text-anchor="middle" class="header">Модератор</text>
+    <text x="1380" y="82" text-anchor="middle" class="small">(human-in-loop)</text>
+  </g>
+
+  <!-- Lifelines -->
+  <g>
+    <line x1="100"  y1="90" x2="100"  y2="850" class="lifeline"/>
+    <line x1="260"  y1="90" x2="260"  y2="850" class="lifeline"/>
+    <line x1="420"  y1="90" x2="420"  y2="850" class="lifeline"/>
+    <line x1="580"  y1="90" x2="580"  y2="850" class="lifeline"/>
+    <line x1="740"  y1="90" x2="740"  y2="850" class="lifeline"/>
+    <line x1="900"  y1="90" x2="900"  y2="850" class="lifeline"/>
+    <line x1="1060" y1="90" x2="1060" y2="850" class="lifeline"/>
+    <line x1="1220" y1="90" x2="1220" y2="850" class="lifeline"/>
+    <line x1="1380" y1="90" x2="1380" y2="850" class="lifeline"/>
+  </g>
+
+  <!-- Step 1: User -> API -->
+  <g>
+    <line x1="100" y1="120" x2="255" y2="120" class="arrow" marker-end="url(#arr)"/>
+    <text x="105" y="115" class="label">1: POST /comments {text, content_id}</text>
+    <rect x="255" y="115" width="10" height="60" class="activation"/>
+  </g>
+
+  <!-- Step 2: API -> PG (save) -->
+  <g>
+    <line x1="265" y1="140" x2="1215" y2="140" class="arrow" marker-end="url(#arr)"/>
+    <text x="270" y="135" class="label">2: INSERT comment (status=PENDING)</text>
+    <rect x="1215" y="135" width="10" height="20" class="activation"/>
+  </g>
+
+  <!-- Step 3: API -> Kafka -->
+  <g>
+    <line x1="265" y1="170" x2="415" y2="170" class="arrow-async" marker-end="url(#arr)"/>
+    <text x="270" y="165" class="label">3: produce → comments.raw</text>
+  </g>
+
+  <!-- Step 4: API -> User -->
+  <g>
+    <line x1="255" y1="195" x2="105" y2="195" class="return-arrow" marker-end="url(#arr_open)"/>
+    <text x="110" y="190" class="label">4: 202 Accepted (comment_id)</text>
+  </g>
+
+  <!-- ===== ASYNC PIPELINE ===== -->
+  <rect x="380" y="225" width="980" height="350" class="frame-rect"/>
+  <text x="395" y="245" class="frame-label">par [асинхронный inference-конвейер]</text>
+
+  <!-- Step 5: Kafka -> Preprocess -->
+  <g>
+    <line x1="425" y1="270" x2="575" y2="270" class="arrow" marker-end="url(#arr)"/>
+    <text x="430" y="265" class="label">5: consume(comment)</text>
+    <rect x="575" y="265" width="10" height="50" class="activation"/>
+  </g>
+
+  <!-- Step 6: Preprocess internal -->
+  <g>
+    <path d="M 590 295 Q 620 305 590 315" class="arrow" fill="none" marker-end="url(#arr)"/>
+    <text x="595" y="305" class="label">6: detect_lang, tokenize, spam-filter</text>
+  </g>
+
+  <!-- Step 7: Preprocess -> ML -->
+  <g>
+    <line x1="585" y1="335" x2="735" y2="335" class="arrow" marker-end="url(#arr)"/>
+    <text x="590" y="330" class="label">7: predict(tokens)</text>
+    <rect x="735" y="330" width="10" height="60" class="activation"/>
+  </g>
+
+  <!-- Step 8: ML internal (model) -->
+  <g>
+    <path d="M 750 358 Q 785 368 750 378" class="arrow" fill="none" marker-end="url(#arr)"/>
+    <text x="755" y="370" class="label">8: forward pass (BERT-tiny, ~30—80 мс)</text>
+  </g>
+
+  <!-- Step 9: ML -> Decision -->
+  <g>
+    <line x1="745" y1="405" x2="895" y2="405" class="arrow" marker-end="url(#arr)"/>
+    <text x="750" y="400" class="label">9: scores + embedding</text>
+    <rect x="895" y="400" width="10" height="60" class="activation"/>
+  </g>
+
+  <!-- Step 10: Decision logic -->
+  <g>
+    <path d="M 910 425 Q 945 435 910 445" class="arrow" fill="none" marker-end="url(#arr)"/>
+    <text x="915" y="437" class="label">10: apply_thresholds, check_user_trust</text>
+  </g>
+
+  <!-- alt block -->
+  <rect x="980" y="475" width="380" height="90" class="frame-rect"/>
+  <text x="995" y="492" class="frame-label">alt [decision]</text>
+
+  <!-- Step 11a: Decision -> Action (autoblock or autopass) -->
+  <g>
+    <line x1="905" y1="510" x2="1055" y2="510" class="arrow" marker-end="url(#arr)"/>
+    <text x="910" y="505" class="label">11a: route(autoblock/autopass)  [score outside 0.10—0.95]</text>
+  </g>
+
+  <!-- Step 11b: Decision -> Review -->
+  <g>
+    <line x1="905" y1="545" x2="1055" y2="545" class="arrow" marker-end="url(#arr)"/>
+    <text x="910" y="540" class="label">11b: enqueue(comment)              [0.10 ≤ score ≤ 0.95]</text>
+    <rect x="1055" y="540" width="10" height="20" class="activation"/>
+  </g>
+
+  <!-- Step 12: log to ClickHouse -->
+  <g>
+    <line x1="905" y1="600" x2="1215" y2="600" class="arrow-async" marker-end="url(#arr)"/>
+    <text x="910" y="595" class="label">12: log Prediction → ClickHouse</text>
+  </g>
+
+  <!-- ===== HUMAN REVIEW ===== -->
+  <rect x="1040" y="630" width="380" height="180" class="frame-rect"/>
+  <text x="1055" y="650" class="frame-label">opt [требует ручной проверки]</text>
+
+  <!-- Step 13: Review -> Moderator -->
+  <g>
+    <line x1="1065" y1="680" x2="1375" y2="680" class="arrow" marker-end="url(#arr)"/>
+    <text x="1070" y="675" class="label">13: assign(comment)</text>
+    <rect x="1375" y="675" width="10" height="60" class="activation"/>
+  </g>
+
+  <!-- Step 14: Moderator decision -->
+  <g>
+    <line x1="1375" y1="735" x2="1065" y2="735" class="arrow" marker-end="url(#arr)"/>
+    <text x="1075" y="730" class="label">14: submit_label(toxic / ok)</text>
+  </g>
+
+  <!-- Step 15: PG update -->
+  <g>
+    <line x1="1065" y1="775" x2="1215" y2="775" class="arrow" marker-end="url(#arr)"/>
+    <text x="1070" y="770" class="label">15: UPDATE comment + INSERT HumanLabel</text>
+  </g>
+
+  <text x="1060" y="800" class="small">→ HumanLabel идёт в обучающий датасет (раз/сут retrain pipeline)</text>
+
+  <!-- Marker -->
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#444"/>
+    </marker>
+    <marker id="arr_open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10" stroke="#888" fill="none"/>
+    </marker>
+  </defs>
+</svg>

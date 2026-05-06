@@ -1,0 +1,121 @@
+digraph SolutionFlow {
+    graph [
+        rankdir=TB,
+        bgcolor="white",
+        fontname="Arial",
+        fontsize=11,
+        nodesep=0.35,
+        ranksep=0.5,
+        splines=polyline,
+        pad=0.3,
+        labelloc=t,
+        label=<<B>Блок-схема решения: Baseline → MVP</B>>
+    ];
+    node [fontname="Arial", fontsize=10, shape=box, style="rounded,filled"];
+    edge [fontname="Arial", fontsize=9, color="#555555"];
+
+    // ==================== ИСТОЧНИКИ ====================
+    subgraph cluster_data {
+        label="Этап 1. Подготовка данных";
+        style="rounded"; color="#385723"; fontsize=11; bgcolor="#F2F8EC";
+
+        d_open [label="Открытые датасеты\nToxic Russian Comments,\nOK ML Cup, Jigsaw\n~500 тыс.", fillcolor="#C6E0B4"];
+        d_hist [label="Исторические\nрешения модераторов\n12 мес, ~2 млн", fillcolor="#C6E0B4"];
+        d_meta [label="Метаданные:\nUser.trust_score,\nContent.topic", fillcolor="#C6E0B4"];
+
+        clean [label="Очистка, дедупликация\nанонимизация ПДн", fillcolor="#A9D08E"];
+        split [label="Stratified split\ntrain / val / holdout\n(70 / 15 / 15)", fillcolor="#A9D08E"];
+        double [label="Двойная разметка\nholdout (50 тыс.)\nCohen's κ ≥ 0.7", fillcolor="#A9D08E"];
+    }
+
+    // ==================== БЕЙЗЛАЙН ====================
+    subgraph cluster_baseline {
+        label="Этап 2A. Бейзлайн (1 неделя)";
+        style="rounded"; color="#806000"; fontsize=11; bgcolor="#FFF2CC";
+
+        bl_feat [label="TF-IDF\n(unigram+bigram,\nmax_features=50k)", fillcolor="#FFE699"];
+        bl_model [label="Logistic Regression\n(один-vs-остальные\nна 6 классов)", fillcolor="#FFE699"];
+        bl_eval [label="Eval на holdout\nF1-macro, recall_toxic", fillcolor="#FFE699"];
+    }
+
+    // ==================== MVP ====================
+    subgraph cluster_mvp {
+        label="Этап 2B. MVP (фикс. модель)";
+        style="rounded"; color="#7030A0"; fontsize=11; bgcolor="#F2EAFA";
+
+        mvp_tok [label="Токенизация\nrubert-tiny2 tokenizer", fillcolor="#D5C6E0"];
+        mvp_aug [label="Аугментация:\nlookalike-символы,\nl337-speak,\ntyping noise", fillcolor="#D5C6E0"];
+        mvp_train [label="Fine-tune rubert-tiny2\n(29M, FP16)\n3 FC-головы:\ntoxic / threat / obscene\nfocal loss", fillcolor="#B4A7D6"];
+        mvp_calib [label="Калибровка\nвероятностей\n(temperature scaling)", fillcolor="#D5C6E0"];
+        mvp_thresh [label="Подбор порогов\nна val:\nT_block, T_pass", fillcolor="#D5C6E0"];
+    }
+
+    // ==================== ИНТЕРПРЕТАЦИЯ ====================
+    subgraph cluster_interp {
+        label="Этап 3. Интерпретация";
+        style="rounded"; color="#1F4E79"; fontsize=11; bgcolor="#DDEBF7";
+
+        shap [label="SHAP-значения\nна 1000 кейсах\n(объяснения для РКН)", fillcolor="#9DC3E6"];
+        fairness [label="Fairness-аудит\nпо подгруппам\n(гендер, возраст, регион)", fillcolor="#9DC3E6"];
+    }
+
+    // ==================== БИЗНЕС-ПРАВИЛА ====================
+    subgraph cluster_rules {
+        label="Этап 4. Бизнес-правила";
+        style="rounded"; color="#C00000"; fontsize=11; bgcolor="#FDEFEC";
+
+        wl [label="Whitelist / Blacklist\n(имена, бренды,\nстоп-слова РКН)", fillcolor="#F4B084"];
+        trust [label="Корректировка по\nuser.trust_score:\nнизкий → ниже T_block", fillcolor="#F4B084"];
+    }
+
+    // ==================== ИНФЕРЕНС ====================
+    subgraph cluster_inf {
+        label="Этап 5. Инференс (production)";
+        style="rounded"; color="#385723"; fontsize=11; bgcolor="#E2EFDA"
+
+        export [label="Экспорт в ONNX\n+ INT8-квантизация\n→ артефакт в S3", fillcolor="#A9D08E"];
+        triton [label="Деплой в\nNVIDIA Triton\n(GPU T4 / A10)", fillcolor="#70AD47"];
+        ab [label="Shadow → Canary\n10% → 50% → 100%", fillcolor="#A9D08E"];
+    }
+
+    // ==================== ОТЧЁТ ====================
+    subgraph cluster_report {
+        label="Этап 6. Финальный отчёт";
+        style="rounded,dashed"; color="#888888"; fontsize=11; bgcolor="#FAFAFA";
+
+        report [label="Метрики ML +\nбизнес-метрики +\nстоимость инференса\n→ go/no-go", fillcolor="#FFFFFF"];
+    }
+
+    // ==================== СТРЕЛКИ ====================
+    d_open -> clean;
+    d_hist -> clean;
+    d_meta -> clean;
+    clean -> split;
+    split -> double [label="holdout"];
+
+    split -> bl_feat [label="train"];
+    bl_feat -> bl_model;
+    bl_model -> bl_eval;
+    double -> bl_eval [style=dashed, label="eval on holdout"];
+
+    split -> mvp_tok [label="train", color="#7030A0"];
+    mvp_tok -> mvp_aug [color="#7030A0"];
+    mvp_aug -> mvp_train [color="#7030A0"];
+    mvp_train -> mvp_calib [color="#7030A0"];
+    mvp_calib -> mvp_thresh [color="#7030A0"];
+    double -> mvp_thresh [style=dashed, label="eval on val", color="#7030A0"];
+
+    bl_eval -> shap [label="бейзлайн → сравнить"];
+    mvp_thresh -> shap [color="#7030A0"];
+    shap -> fairness;
+
+    fairness -> wl;
+    wl -> trust;
+
+    trust -> export;
+    export -> triton;
+    triton -> ab;
+    ab -> report;
+
+    bl_eval -> report [style=dotted, label="baseline-метрики\nдля сравнения"];
+}

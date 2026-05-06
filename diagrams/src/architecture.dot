@@ -1,0 +1,125 @@
+digraph Architecture {
+    graph [
+        rankdir=TB,
+        bgcolor="white",
+        fontname="Arial",
+        fontsize=12,
+        nodesep=0.4,
+        ranksep=0.7,
+        compound=true,
+        pad=0.3,
+        labelloc=t,
+        label=<<B>Архитектура ML-системы модерации (распределённая)</B>>
+    ];
+    node [fontname="Arial", fontsize=10, shape=box, style="rounded,filled", fillcolor="#E8F1FA", color="#2E75B6"];
+    edge [fontname="Arial", fontsize=9, color="#555555"];
+
+    // Клиенты
+    subgraph cluster_clients {
+        label="Источники нагрузки";
+        style="rounded,dashed"; color="#888888"; fontsize=11; bgcolor="#FAFAFA";
+
+        web [label="Веб / мобильное\nприложение\n(публикация коммент.)", fillcolor="#FFE699"];
+        mod_ui [label="Веб-интерфейс\nмодератора", fillcolor="#FFE699"];
+        ds_ui [label="MLflow / DVC\n(дата-сайентисты)", fillcolor="#FFE699"];
+    }
+
+    // ============ ПРОДАКШЕН-КОНТУР ============
+    subgraph cluster_prod {
+        label="Production-контур (real-time inference)";
+        style="rounded"; color="#C00000"; fontsize=11; bgcolor="#FDEFEC";
+
+        api [label="API Gateway\n+ Rate limit\n+ JWT", fillcolor="#F8CBAD"];
+        comment_svc [label="Comment Service\n(Go)\nприём коммент.", fillcolor="#FFFFFF"];
+        kafka_in [label="Kafka topic:\ncomments.raw", shape=cylinder, fillcolor="#FFD966"];
+
+        subgraph cluster_inf {
+            label="Inference-кластер (K8s, GPU+CPU)";
+            style="dotted"; color="#888888";
+
+            preproc [label="Preprocess\n(язык, спам,\nтокенизация)", fillcolor="#A9D08E"];
+            ml_serve [label="ML Inference\n(Triton / TorchServe)\nBERT-tiny + ONNX\n(GPU)", fillcolor="#70AD47"];
+            decision [label="Decision Service\n(Python)\nпороги, эскалация", fillcolor="#A9D08E"];
+        }
+
+        kafka_out [label="Kafka topics:\npredictions, alerts,\nfor_review", shape=cylinder, fillcolor="#FFD966"];
+
+        action_svc [label="Action Service\nautoblock /\nautopass /\nqueue", fillcolor="#FFFFFF"];
+        review_svc [label="Review Service\n(очередь модератора)", fillcolor="#FFFFFF"];
+    }
+
+    // ============ ХРАНИЛИЩА ============
+    subgraph cluster_storage {
+        label="Хранилища данных (распределённые)";
+        style="rounded"; color="#385723"; fontsize=11; bgcolor="#F2F8EC";
+
+        pg [label="PostgreSQL\n(метаданные:\nUser, Comment,\nModelVersion)", shape=cylinder, fillcolor="#C6E0B4"];
+        ch [label="ClickHouse\n(Prediction —\nмлрд строк/мес,\nдрейф, метрики)", shape=cylinder, fillcolor="#A9D08E"];
+        qdrant [label="Qdrant\n(эмбеддинги,\nвекторный поиск\nдубликатов/брутфорса)", shape=cylinder, fillcolor="#B4A7D6"];
+        redis [label="Redis\n(кеш user_trust_score,\nrate-limit, locks)", shape=cylinder, fillcolor="#F8CBAD"];
+        s3 [label="S3 / MinIO\n(сырые тексты,\nдатасеты,\nартефакты моделей)", shape=cylinder, fillcolor="#BDD7EE"];
+        ls [label="Label Studio + PG\n(HumanLabel,\nразметка)", shape=cylinder, fillcolor="#F4B084"];
+    }
+
+    // ============ ML-КОНТУР (training / experiments) ============
+    subgraph cluster_ml {
+        label="ML-контур (training + experiments)";
+        style="rounded"; color="#7030A0"; fontsize=11; bgcolor="#F2EAFA";
+
+        airflow [label="Airflow\nDAGs:\nETL, retrain,\neval", fillcolor="#D5C6E0"];
+        training [label="Training Job\n(GPU pool)\nfine-tune BERT", fillcolor="#B4A7D6"];
+        mlflow [label="MLflow Registry\nверсии, метрики,\nartifact_uri", fillcolor="#D5C6E0"];
+        eval [label="Eval / Shadow\nA-B + shadow\nна holdout", fillcolor="#D5C6E0"];
+    }
+
+    // ============ MONITORING ============
+    subgraph cluster_obs {
+        label="Наблюдаемость";
+        style="rounded,dashed"; color="#888888"; fontsize=11; bgcolor="#FAFAFA";
+
+        prom [label="Prometheus +\nGrafana\n(latency, RPS,\nGPU util)", fillcolor="#F2F2F2"];
+        drift [label="Evidently / WhyLabs\nдрейф признаков,\nдрейф метрик", fillcolor="#F2F2F2"];
+        sentry [label="Sentry / Loki\nошибки, логи", fillcolor="#F2F2F2"];
+    }
+
+    // ============ ПОТОКИ ============
+    web -> api;
+    mod_ui -> api;
+    api -> comment_svc;
+    comment_svc -> pg [label="метаданные"];
+    comment_svc -> kafka_in [label="публикация"];
+
+    kafka_in -> preproc;
+    preproc -> ml_serve;
+    ml_serve -> decision;
+    decision -> kafka_out;
+    decision -> qdrant [label="эмбеддинг"];
+
+    kafka_out -> action_svc;
+    kafka_out -> review_svc;
+    kafka_out -> ch [label="logging\nпоток"];
+
+    action_svc -> pg [label="status update"];
+    review_svc -> ls;
+    ls -> review_svc;
+    review_svc -> mod_ui;
+
+    decision -> redis [label="trust check", style=dashed];
+
+    // ML-контур
+    ds_ui -> mlflow;
+    ds_ui -> airflow;
+    airflow -> ch [label="фичи", style=dashed, color="#7030A0"];
+    airflow -> ls [label="разметка", style=dashed, color="#7030A0"];
+    airflow -> training;
+    training -> s3 [label="артефакт", color="#7030A0"];
+    training -> mlflow [color="#7030A0"];
+    mlflow -> eval [color="#7030A0"];
+    eval -> ml_serve [label="canary →\nproduction", color="#7030A0"];
+
+    // Наблюдаемость
+    ml_serve -> prom [style=dotted, color="#888888"];
+    decision -> prom [style=dotted, color="#888888"];
+    ch -> drift [style=dotted, color="#888888"];
+    api -> sentry [style=dotted, color="#888888"];
+}

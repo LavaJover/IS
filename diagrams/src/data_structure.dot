@@ -1,0 +1,166 @@
+digraph DataStructure {
+    graph [
+        rankdir=TB,
+        bgcolor="white",
+        fontname="Arial",
+        fontsize=12,
+        nodesep=0.4,
+        ranksep=0.7,
+        splines=polyline,
+        pad=0.3,
+        labelloc=t,
+        label=<<B>Структура данных ML-системы модерации</B>>
+    ];
+    node [shape=plaintext, fontname="Arial", fontsize=10];
+    edge [fontname="Arial", fontsize=9, color="#444444", arrowsize=0.8];
+
+    // ============ ИСТОЧНИКИ (зелёный) ============
+    User [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" BGCOLOR="white">
+            <TR><TD BGCOLOR="#385723"><FONT COLOR="white"><B>User</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><B>PK</B> user_id : BIGINT</TD></TR>
+            <TR><TD ALIGN="LEFT">username : VARCHAR</TD></TR>
+            <TR><TD ALIGN="LEFT">trust_score : FLOAT</TD></TR>
+            <TR><TD ALIGN="LEFT">created_at : TIMESTAMP</TD></TR>
+            <TR><TD ALIGN="LEFT">violations_count : INT</TD></TR>
+        </TABLE>
+    >];
+
+    Content [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" BGCOLOR="white">
+            <TR><TD BGCOLOR="#385723"><FONT COLOR="white"><B>Content (пост/реклама/новость)</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><B>PK</B> content_id : BIGINT</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>FK</B> author_id : BIGINT</TD></TR>
+            <TR><TD ALIGN="LEFT">type : ENUM</TD></TR>
+            <TR><TD ALIGN="LEFT">topic : VARCHAR</TD></TR>
+            <TR><TD ALIGN="LEFT">created_at : TIMESTAMP</TD></TR>
+        </TABLE>
+    >];
+
+    Comment [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" BGCOLOR="white">
+            <TR><TD BGCOLOR="#C00000"><FONT COLOR="white"><B>Comment (центральная сущность)</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><B>PK</B> comment_id : UUID</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>FK</B> author_id : BIGINT</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>FK</B> content_id : BIGINT</TD></TR>
+            <TR><TD ALIGN="LEFT">text : TEXT</TD></TR>
+            <TR><TD ALIGN="LEFT">language : CHAR(2)</TD></TR>
+            <TR><TD ALIGN="LEFT">created_at : TIMESTAMP</TD></TR>
+            <TR><TD ALIGN="LEFT">status : ENUM</TD></TR>
+        </TABLE>
+    >];
+
+    // ============ ML (фиолетовый) ============
+    Prediction [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" BGCOLOR="white">
+            <TR><TD BGCOLOR="#7030A0"><FONT COLOR="white"><B>Prediction (предсказание модели)</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><B>PK</B> prediction_id : UUID</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>FK</B> comment_id : UUID</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>FK</B> model_version : VARCHAR</TD></TR>
+            <TR><TD ALIGN="LEFT">score_toxic : FLOAT</TD></TR>
+            <TR><TD ALIGN="LEFT">score_threat : FLOAT</TD></TR>
+            <TR><TD ALIGN="LEFT">score_obscene : FLOAT</TD></TR>
+            <TR><TD ALIGN="LEFT">label : ENUM</TD></TR>
+            <TR><TD ALIGN="LEFT">decision : ENUM(block/pass/review)</TD></TR>
+            <TR><TD ALIGN="LEFT">latency_ms : INT</TD></TR>
+            <TR><TD ALIGN="LEFT">predicted_at : TIMESTAMP</TD></TR>
+        </TABLE>
+    >];
+
+    ModelVersion [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" BGCOLOR="white">
+            <TR><TD BGCOLOR="#7030A0"><FONT COLOR="white"><B>ModelVersion</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><B>PK</B> version : VARCHAR</TD></TR>
+            <TR><TD ALIGN="LEFT">model_type : VARCHAR</TD></TR>
+            <TR><TD ALIGN="LEFT">trained_at : TIMESTAMP</TD></TR>
+            <TR><TD ALIGN="LEFT">f1_macro : FLOAT</TD></TR>
+            <TR><TD ALIGN="LEFT">recall_toxic : FLOAT</TD></TR>
+            <TR><TD ALIGN="LEFT">artifact_uri : VARCHAR</TD></TR>
+            <TR><TD ALIGN="LEFT">is_active : BOOLEAN</TD></TR>
+        </TABLE>
+    >];
+
+    Embedding [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" BGCOLOR="white">
+            <TR><TD BGCOLOR="#7030A0"><FONT COLOR="white"><B>Embedding (векторное)</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><B>PK</B> comment_id : UUID</TD></TR>
+            <TR><TD ALIGN="LEFT">vector : FLOAT[384]</TD></TR>
+            <TR><TD ALIGN="LEFT">model : VARCHAR</TD></TR>
+        </TABLE>
+    >];
+
+    // ============ ЧЕЛОВЕЧЕСКАЯ РАЗМЕТКА ============
+    HumanLabel [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" BGCOLOR="white">
+            <TR><TD BGCOLOR="#BF8F00"><FONT COLOR="white"><B>HumanLabel (разметка модератора)</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><B>PK</B> label_id : UUID</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>FK</B> comment_id : UUID</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>FK</B> moderator_id : BIGINT</TD></TR>
+            <TR><TD ALIGN="LEFT">label : ENUM</TD></TR>
+            <TR><TD ALIGN="LEFT">categories : ARRAY</TD></TR>
+            <TR><TD ALIGN="LEFT">comment : TEXT</TD></TR>
+            <TR><TD ALIGN="LEFT">labeled_at : TIMESTAMP</TD></TR>
+            <TR><TD ALIGN="LEFT">duration_sec : INT</TD></TR>
+        </TABLE>
+    >];
+
+    Moderator [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" BGCOLOR="white">
+            <TR><TD BGCOLOR="#BF8F00"><FONT COLOR="white"><B>Moderator</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><B>PK</B> moderator_id : BIGINT</TD></TR>
+            <TR><TD ALIGN="LEFT">name : VARCHAR</TD></TR>
+            <TR><TD ALIGN="LEFT">role : ENUM</TD></TR>
+            <TR><TD ALIGN="LEFT">precision_metric : FLOAT</TD></TR>
+        </TABLE>
+    >];
+
+    // ============ АППЕЛЛЯЦИИ ============
+    Appeal [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" BGCOLOR="white">
+            <TR><TD BGCOLOR="#5B9BD5"><FONT COLOR="white"><B>Appeal (аппелляция)</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><B>PK</B> appeal_id : UUID</TD></TR>
+            <TR><TD ALIGN="LEFT"><B>FK</B> comment_id : UUID</TD></TR>
+            <TR><TD ALIGN="LEFT">reason : TEXT</TD></TR>
+            <TR><TD ALIGN="LEFT">status : ENUM</TD></TR>
+            <TR><TD ALIGN="LEFT">resolution : ENUM</TD></TR>
+            <TR><TD ALIGN="LEFT">opened_at : TIMESTAMP</TD></TR>
+        </TABLE>
+    >];
+
+    // ============ Хранилища ============
+    subgraph cluster_storage {
+        label="Размещение по хранилищам";
+        style="rounded,dashed";
+        color="#888888";
+        fontsize=11;
+        bgcolor="#FAFAFA";
+
+        s_pg [shape=cylinder, style=filled, fillcolor="#C6E0B4", label="PostgreSQL\n(метаданные:\nUser, Content,\nComment, ModelVer,\nModerator, Appeal)"];
+        s_kafka [shape=cylinder, style=filled, fillcolor="#FFD966", label="Kafka\n(поток комментариев,\npredictions, события)"];
+        s_clickhouse [shape=cylinder, style=filled, fillcolor="#A9D08E", label="ClickHouse\n(Prediction —\nмиллиарды строк,\nанализ дрейфа)"];
+        s_qdrant [shape=cylinder, style=filled, fillcolor="#B4A7D6", label="Qdrant\n(Embedding —\nвекторный поиск\nдубликатов)"];
+        s_label [shape=cylinder, style=filled, fillcolor="#F4B084", label="Label Studio /\nPostgreSQL\n(HumanLabel —\nДЛЯ обучения)"];
+        s_s3 [shape=cylinder, style=filled, fillcolor="#BDD7EE", label="S3 / Object Storage\n(сырые тексты,\nдатасеты, артефакты\nмоделей)"];
+    }
+
+    // ============ Связи ER ============
+    User -> Comment [label="пишет 1:M", color="#385723"];
+    User -> Content [label="публикует 1:M", color="#385723"];
+    Content -> Comment [label="имеет 1:M", color="#385723"];
+    Comment -> Prediction [label="оценивается 1:M", color="#7030A0"];
+    Comment -> Embedding [label="имеет 1:1", color="#7030A0"];
+    Comment -> HumanLabel [label="может иметь 1:M", color="#BF8F00", style=dashed];
+    ModelVersion -> Prediction [label="порождает 1:M", color="#7030A0"];
+    Moderator -> HumanLabel [label="создаёт 1:M", color="#BF8F00"];
+    Comment -> Appeal [label="может оспариваться 1:M", color="#5B9BD5", style=dashed];
+
+    // Размещение
+    User -> s_pg [style=dotted, color="#888888", arrowhead=none];
+    Content -> s_pg [style=dotted, color="#888888", arrowhead=none];
+    Comment -> s_pg [style=dotted, color="#888888", arrowhead=none];
+    Comment -> s_kafka [style=dotted, color="#888888", arrowhead=none];
+    Prediction -> s_clickhouse [style=dotted, color="#888888", arrowhead=none];
+    Embedding -> s_qdrant [style=dotted, color="#888888", arrowhead=none];
+    HumanLabel -> s_label [style=dotted, color="#888888", arrowhead=none];
+    ModelVersion -> s_s3 [style=dotted, color="#888888", arrowhead=none, label="артефакт"];
+}

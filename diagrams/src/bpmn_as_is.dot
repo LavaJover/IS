@@ -1,0 +1,77 @@
+digraph BPMN_AS_IS {
+    graph [
+        rankdir=LR,
+        bgcolor="white",
+        fontname="Arial",
+        fontsize=12,
+        nodesep=0.4,
+        ranksep=0.6,
+        splines=polyline,
+        pad=0.3,
+        labelloc=t,
+        label=<<B>Бизнес-процесс модерации комментариев AS-IS (как есть)</B>>
+    ];
+    node [fontname="Arial", fontsize=10];
+    edge [fontname="Arial", fontsize=9, color="#444444"];
+
+    // Начало
+    start [shape=circle, label="", width=0.4, fillcolor="#92D050", style=filled, color="#385723"];
+    end_ok [shape=doublecircle, label="", width=0.4, fillcolor="#FFC000", style=filled, color="#806000"];
+    end_fine [shape=doublecircle, label="Штраф\nРКН", fontsize=9, width=0.7, fillcolor="#FF0000", style=filled, color="#7F0000", fontcolor="white"];
+
+    // Дорожки
+    subgraph cluster_user {
+        label="Пользователь";
+        style=filled; color="#F2F2F2"; fontsize=11;
+        post [shape=box, style="rounded,filled", fillcolor="#FFE699", label="Публикация\nкомментария"];
+    }
+
+    subgraph cluster_sys {
+        label="Платформа (соцсеть)";
+        style=filled; color="#E8F1FA"; fontsize=11;
+        feed [shape=box, style="rounded,filled", fillcolor="#BDD7EE", label="Комментарий\nпопадает в ленту"];
+        queue [shape=box, style="rounded,filled", fillcolor="#BDD7EE", label="Очередь\n~500 000/день"];
+        sample [shape=diamond, style=filled, fillcolor="#FFD966", label="Выборка для\nмодератора\n(<5%)"];
+    }
+
+    subgraph cluster_mod {
+        label="Модератор (≈30 чел., смены 24/7)";
+        style=filled; color="#FDEFEC"; fontsize=11;
+        read [shape=box, style="rounded,filled", fillcolor="#F4B084", label="Прочитать\nкомментарий"];
+        decide [shape=diamond, style=filled, fillcolor="#FFD966", label="Нарушение?"];
+        delete [shape=box, style="rounded,filled", fillcolor="#F4B084", label="Удалить /\nскрыть"];
+        skip [shape=box, style="rounded,filled", fillcolor="#F4B084", label="Оставить"];
+    }
+
+    subgraph cluster_rkn {
+        label="РКН (внешний контроль)";
+        style=filled; color="#FFF2CC"; fontsize=11;
+        rkn [shape=box, style="rounded,filled", fillcolor="#FFC000", label="Проверка\nкачества\nмодерации"];
+        violation [shape=diamond, style=filled, fillcolor="#FFD966", label="Найдено\nнарушение?"];
+    }
+
+    // Потоки
+    start -> post;
+    post -> feed [label="публ."];
+    feed -> queue;
+    queue -> sample;
+    sample -> read [label="да (<5%)"];
+    sample -> rkn [label="нет (>95%)\nпропуск", style=dashed, color="#C00000"];
+    read -> decide;
+    decide -> delete [label="да"];
+    decide -> skip [label="нет"];
+    delete -> end_ok;
+    skip -> end_ok;
+    rkn -> violation;
+    violation -> end_fine [label="да", color="#C00000", penwidth=2];
+    violation -> end_ok [label="нет"];
+
+    // Проблемные точки
+    note1 [shape=note, fillcolor="#FFCCCC", style=filled, label="ПРОБЛЕМА 1:\n>95% не проверяется", fontsize=9];
+    note2 [shape=note, fillcolor="#FFCCCC", style=filled, label="ПРОБЛЕМА 2:\nсубъективность,\nусталость, время 2-5 мин", fontsize=9];
+    note3 [shape=note, fillcolor="#FFCCCC", style=filled, label="ПРОБЛЕМА 3:\nштрафы 0.8-4 млн ₽\nза недомодерацию", fontsize=9];
+
+    sample -> note1 [style=dotted, color="#C00000", arrowhead=none];
+    decide -> note2 [style=dotted, color="#C00000", arrowhead=none];
+    end_fine -> note3 [style=dotted, color="#C00000", arrowhead=none];
+}

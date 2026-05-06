@@ -1,0 +1,85 @@
+digraph BPMN_TO_BE {
+    graph [
+        rankdir=LR,
+        bgcolor="white",
+        fontname="Arial",
+        fontsize=12,
+        nodesep=0.4,
+        ranksep=0.6,
+        splines=polyline,
+        pad=0.3,
+        labelloc=t,
+        label=<<B>Бизнес-процесс модерации комментариев TO-BE (с ML-системой)</B>>
+    ];
+    node [fontname="Arial", fontsize=10];
+    edge [fontname="Arial", fontsize=9, color="#444444"];
+
+    start [shape=circle, label="", width=0.4, fillcolor="#92D050", style=filled, color="#385723"];
+    end_ok [shape=doublecircle, label="", width=0.4, fillcolor="#FFC000", style=filled, color="#806000"];
+
+    subgraph cluster_user {
+        label="Пользователь";
+        style=filled; color="#F2F2F2"; fontsize=11;
+        post [shape=box, style="rounded,filled", fillcolor="#FFE699", label="Публикация\nкомментария"];
+        notify [shape=box, style="rounded,filled", fillcolor="#FFE699", label="Получает\nуведомление\nо решении"];
+    }
+
+    subgraph cluster_sys {
+        label="Платформа (соцсеть) — ML-pipeline";
+        style=filled; color="#E2EFDA"; fontsize=11;
+        prefilter [shape=box, style="rounded,filled", fillcolor="#A9D08E", label="Предобработка\n(токенизация,\nязык, спам)"];
+        ml [shape=box, style="rounded,filled", fillcolor="#70AD47", label="<<ML>>\nКлассификатор\nтоксичности\n(BERT-tiny)"];
+        gate [shape=diamond, style=filled, fillcolor="#FFD966", label="Уверенность\nмодели?"];
+        auto_block [shape=box, style="rounded,filled", fillcolor="#A9D08E", label="Автоблок\n(score > 0.95)"];
+        auto_ok [shape=box, style="rounded,filled", fillcolor="#A9D08E", label="Автопропуск\n(score < 0.10)"];
+        review_q [shape=box, style="rounded,filled", fillcolor="#FFE699", label="Очередь на\nручную проверку\n(0.10 ≤ score ≤ 0.95)"];
+    }
+
+    subgraph cluster_mod {
+        label="Модератор (≈10 чел., только сложные кейсы)";
+        style=filled; color="#FDEFEC"; fontsize=11;
+        review [shape=box, style="rounded,filled", fillcolor="#F4B084", label="Решение\n(<30 сек)"];
+        feedback [shape=box, style="rounded,filled", fillcolor="#F4B084", label="Разметка\n(идёт в re-train)"];
+    }
+
+    subgraph cluster_rkn {
+        label="РКН";
+        style=filled; color="#FFF2CC"; fontsize=11;
+        rkn [shape=box, style="rounded,filled", fillcolor="#FFC000", label="Проверка\nкачества"];
+        violation [shape=diamond, style=filled, fillcolor="#FFD966", label="Найдено?"];
+    }
+
+    // Потоки
+    start -> post;
+    post -> prefilter;
+    prefilter -> ml;
+    ml -> gate;
+    gate -> auto_block [label="≥ 0.95"];
+    gate -> auto_ok [label="≤ 0.10"];
+    gate -> review_q [label="0.10—0.95\n(~5—10%)"];
+    review_q -> review;
+    review -> feedback [style=dashed, color="#0070C0"];
+    feedback -> ml [label="дообучение", style=dashed, color="#0070C0"];
+
+    auto_block -> notify [label="скрыто"];
+    auto_ok -> end_ok [label="опубликовано"];
+    review -> notify [label="решение"];
+    notify -> end_ok;
+
+    auto_block -> rkn [style=dotted, color="#888888", arrowhead=none];
+    auto_ok -> rkn [style=dotted, color="#888888", arrowhead=none];
+    review -> rkn [style=dotted, color="#888888", arrowhead=none];
+    rkn -> violation;
+    violation -> end_ok;
+
+    // Преимущества
+    note1 [shape=note, fillcolor="#D9F2D9", style=filled, label="ВЫИГРЫШ 1:\n100% комментариев\nпроверяются", fontsize=9];
+    note2 [shape=note, fillcolor="#D9F2D9", style=filled, label="ВЫИГРЫШ 2:\nЛатентность <500мс\nна комментарий", fontsize=9];
+    note3 [shape=note, fillcolor="#D9F2D9", style=filled, label="ВЫИГРЫШ 3:\nКоманда модерации\nсокращается ×3", fontsize=9];
+    note4 [shape=note, fillcolor="#D9F2D9", style=filled, label="ВЫИГРЫШ 4:\nЧеловек-в-петле:\nмодель учится\nна решениях", fontsize=9];
+
+    ml -> note1 [style=dotted, color="#385723", arrowhead=none];
+    auto_block -> note2 [style=dotted, color="#385723", arrowhead=none];
+    review_q -> note3 [style=dotted, color="#385723", arrowhead=none];
+    feedback -> note4 [style=dotted, color="#385723", arrowhead=none];
+}

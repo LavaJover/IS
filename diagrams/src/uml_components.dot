@@ -1,0 +1,108 @@
+digraph UML_Components {
+    graph [
+        rankdir=LR,
+        bgcolor="white",
+        fontname="Arial",
+        fontsize=12,
+        nodesep=0.3,
+        ranksep=0.7,
+        splines=polyline,
+        pad=0.3,
+        labelloc=t,
+        label=<<B>UML-диаграмма компонентов</B>>
+    ];
+    node [shape=plaintext, fontname="Arial", fontsize=10];
+    edge [fontname="Arial", fontsize=9, color="#444444"];
+
+    // Компоненты UML
+    Comment_API [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" BGCOLOR="white">
+            <TR><TD BGCOLOR="#5B9BD5"><FONT COLOR="white"><B>«component»<BR/>Comment API</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT">+ POST /comments<BR/>+ GET /comments/{id}<BR/>+ POST /comments/{id}/appeal</TD></TR>
+        </TABLE>
+    >];
+
+    Preprocess [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" BGCOLOR="white">
+            <TR><TD BGCOLOR="#70AD47"><FONT COLOR="white"><B>«component»<BR/>Preprocess</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT">+ detect_lang()<BR/>+ tokenize()<BR/>+ filter_spam()</TD></TR>
+        </TABLE>
+    >];
+
+    ML_Inference [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" BGCOLOR="white">
+            <TR><TD BGCOLOR="#70AD47"><FONT COLOR="white"><B>«component»<BR/>ML Inference</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT">+ predict(text)<BR/>+ get_embedding(text)<BR/>+ load_model(version)</TD></TR>
+        </TABLE>
+    >];
+
+    Decision [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" BGCOLOR="white">
+            <TR><TD BGCOLOR="#70AD47"><FONT COLOR="white"><B>«component»<BR/>Decision Engine</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT">+ apply_thresholds()<BR/>+ check_user_trust()<BR/>+ route(decision)</TD></TR>
+        </TABLE>
+    >];
+
+    Action [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" BGCOLOR="white">
+            <TR><TD BGCOLOR="#5B9BD5"><FONT COLOR="white"><B>«component»<BR/>Action Service</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT">+ block_comment()<BR/>+ pass_comment()<BR/>+ notify_user()</TD></TR>
+        </TABLE>
+    >];
+
+    Review [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" BGCOLOR="white">
+            <TR><TD BGCOLOR="#BF8F00"><FONT COLOR="white"><B>«component»<BR/>Review Service</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT">+ enqueue(comment)<BR/>+ assign_to_moderator()<BR/>+ submit_label()</TD></TR>
+        </TABLE>
+    >];
+
+    Training [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" BGCOLOR="white">
+            <TR><TD BGCOLOR="#7030A0"><FONT COLOR="white"><B>«component»<BR/>Training Pipeline</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT">+ build_dataset()<BR/>+ fine_tune()<BR/>+ evaluate()<BR/>+ register_model()</TD></TR>
+        </TABLE>
+    >];
+
+    DriftMon [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" BGCOLOR="white">
+            <TR><TD BGCOLOR="#7030A0"><FONT COLOR="white"><B>«component»<BR/>Drift Monitor</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT">+ check_data_drift()<BR/>+ check_metric_drift()<BR/>+ trigger_retrain()</TD></TR>
+        </TABLE>
+    >];
+
+    Registry [label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" BGCOLOR="white">
+            <TR><TD BGCOLOR="#7030A0"><FONT COLOR="white"><B>«component»<BR/>Model Registry<BR/>(MLflow)</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT">+ list_models()<BR/>+ get_artifact()<BR/>+ promote(version)</TD></TR>
+        </TABLE>
+    >];
+
+    // Внешние / хранилища
+    PG [shape=cylinder, style=filled, fillcolor="#C6E0B4", label="PostgreSQL"];
+    Kafka [shape=cylinder, style=filled, fillcolor="#FFD966", label="Kafka"];
+    CH [shape=cylinder, style=filled, fillcolor="#A9D08E", label="ClickHouse"];
+    QD [shape=cylinder, style=filled, fillcolor="#B4A7D6", label="Qdrant"];
+    S3 [shape=cylinder, style=filled, fillcolor="#BDD7EE", label="S3"];
+
+    // Связи
+    Comment_API -> PG [label="«use»"];
+    Comment_API -> Kafka [label="produce\ncomments.raw"];
+    Kafka -> Preprocess [label="consume"];
+    Preprocess -> ML_Inference [label="«call»\ntokens"];
+    ML_Inference -> QD [label="«write»\nembedding"];
+    ML_Inference -> Decision [label="«call»\nscores"];
+    Decision -> Kafka [label="produce\npredictions"];
+    Kafka -> Action [label="consume"];
+    Kafka -> Review [label="consume"];
+    Action -> PG [label="«use»\nstatus"];
+    Action -> CH [label="«write»\nlogs"];
+    Review -> PG [label="«use»\nlabels"];
+
+    Training -> S3 [label="«read»\ndatasets"];
+    Training -> CH [label="«read»\nfeatures"];
+    Training -> Registry [label="«register»"];
+    Registry -> ML_Inference [label="«deploy»\nmodel"];
+    DriftMon -> CH [label="«read»\nmetrics"];
+    DriftMon -> Training [label="«trigger»\nretrain", style=dashed];
+}
